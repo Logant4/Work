@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bubble Sort Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+
+    .font-display { font-family: 'Orbitron', monospace; }
+    .font-body { font-family: 'Rajdhani', sans-serif; }
+
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px currentColor; }
+      50% { box-shadow: 0 0 40px currentColor, 0 0 60px currentColor; }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    @keyframes celebrate {
+      0% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.08) rotate(-2deg); }
+      50% { transform: scale(1.14) rotate(2deg); }
+      75% { transform: scale(1.08) rotate(-2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes mega-pop {
+      0% { transform: scale(0.7); opacity: 0; }
+      50% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes ring-burst {
+      0% { transform: scale(0.6); opacity: 0.8; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+
+    .number-cell {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+    }
+
+    .number-cell:hover:not(.selected):not(.locked):not(.disabled-cell) {
+      transform: translateY(-4px);
+    }
+
+    .number-cell.selected {
+      animation: pulse-glow 1s ease-in-out infinite;
+    }
+
+    .number-cell.correct {
+      animation: celebrate 0.5s ease-out;
+    }
+
+    .number-cell.wrong {
+      animation: shake 0.3s ease-out;
+    }
+
+    .number-cell.locked {
+      opacity: 0.45;
+      filter: saturate(0.7);
+      cursor: not-allowed;
+    }
+
+    .number-cell.next-step {
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.7), 0 0 25px rgba(34, 211, 238, 0.25);
+    }
+
+    .number-cell.disabled-cell {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .sorted-indicator {
+      animation: float 2s ease-in-out infinite;
+    }
+
+    .toast {
+      animation: slideIn 0.3s ease-out;
+    }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .timer-critical {
+      animation: pulse-glow 0.5s ease-in-out infinite;
+      color: #ef4444;
+    }
+
+    .pass-overlay {
+      animation: mega-pop 0.45s ease-out;
+    }
+
+    .pass-ring {
+      animation: ring-burst 0.9s ease-out forwards;
+    }
+
+    .toggle-pill {
+      transition: all 0.25s ease;
+    }
+
+    .toggle-knob {
+      transition: transform 0.25s ease;
+    }
+
+    body { box-sizing: border-box; }
+  </style>
+</head>
+<body class="h-full font-body">
+  <div id="app" class="h-full w-full overflow-auto grid-bg" style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);">
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <div id="pass-overlay" class="hidden fixed inset-0 z-40 pointer-events-none flex items-center justify-center p-4">
+      <div class="relative pass-overlay">
+        <div class="pass-ring absolute inset-0 rounded-full border-4 border-amber-300/60"></div>
+        <div class="bg-slate-900/90 border-2 border-amber-400 shadow-2xl shadow-amber-500/30 rounded-3xl px-8 py-6 text-center backdrop-blur">
+          <div class="text-5xl md:text-7xl mb-2">🔥</div>
+          <div class="font-display text-2xl md:text-4xl text-amber-300 font-black tracking-wider">PASS COMPLETE!</div>
+          <div id="pass-overlay-text" class="font-display text-lg md:text-2xl text-cyan-300 mt-2">+200 PASS BONUS</div>
+          <div class="text-slate-300 text-sm md:text-base mt-3">You finished the full bubble-sort pass in the correct order.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="game-over-overlay" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="max-w-lg w-full bg-slate-900 border border-red-500/40 rounded-3xl shadow-2xl p-8 text-center">
+        <div class="text-6xl mb-3">⏰</div>
+        <h2 class="font-display text-3xl md:text-4xl text-red-300 font-black mb-3">GAME OVER</h2>
+        <p class="text-slate-200 text-lg mb-2">Time hit 0 seconds.</p>
+        <p class="text-slate-400 mb-6">This run is over. Start a new game to continue.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 text-left">
+          <div class="bg-slate-800/70 rounded-2xl p-4 border border-slate-700">
+            <div class="text-slate-400 text-xs uppercase tracking-wider mb-1">Run Score</div>
+            <div id="game-over-run-score" class="font-display text-2xl text-cyan-300 font-bold">0</div>
+          </div>
+          <div class="bg-slate-800/70 rounded-2xl p-4 border border-slate-700">
+            <div class="text-slate-400 text-xs uppercase tracking-wider mb-1">Session Score</div>
+            <div id="game-over-session-score" class="font-display text-2xl text-purple-300 font-bold">0</div>
+          </div>
+        </div>
+        <button id="game-over-new-game-btn" class="w-full px-6 py-4 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-display font-bold rounded-2xl transition-all hover:scale-[1.02]">
+          🔄 START NEW GAME
+        </button>
+      </div>
+    </div>
+
+    <div class="min-h-full w-full p-4 md:p-8">
+      <header class="text-center mb-6">
+        <h1 id="game-title" class="font-display text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-400 to-pink-400 mb-2">
+          BUBBLE SORT CHALLENGE
+        </h1>
+        <p id="instructions" class="text-cyan-300/70 text-lg">
+          Click two adjacent numbers to swap them. Submit when you think the array is sorted.
+        </p>
+      </header>
+
+      <div class="max-w-5xl mx-auto mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="bg-slate-900/70 border border-cyan-500/20 rounded-2xl p-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <div class="text-cyan-400/60 text-xs uppercase tracking-widest mb-1 font-display">Training Mode</div>
+              <div id="training-mode-status-text" class="text-slate-200 text-base">
+                Off — normal play.
+              </div>
+            </div>
+            <button id="training-toggle-btn" class="toggle-pill relative w-20 h-10 rounded-full bg-slate-700 border border-slate-500/50 flex items-center px-1">
+              <span id="training-toggle-knob" class="toggle-knob block w-8 h-8 rounded-full bg-slate-300"></span>
+            </button>
+          </div>
+          <div id="training-mode-note" class="text-slate-400 text-sm mt-3">
+            Training can only be used during the first 5 passes of a run.
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-cyan-500/20 rounded-2xl p-4">
+          <div class="text-cyan-400/60 text-xs uppercase tracking-widest mb-1 font-display">Step Hint</div>
+          <div id="step-hint" class="text-slate-200 text-base md:text-lg">
+            Training mode is off.
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto mb-6 grid grid-cols-2 md:grid-cols-6 gap-3">
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-cyan-500/20">
+          <div class="text-cyan-400/60 text-xs uppercase tracking-wider mb-1">Score</div>
+          <div id="score-display" class="font-display text-2xl md:text-3xl text-cyan-300 font-bold">0</div>
+        </div>
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-purple-500/20">
+          <div class="text-purple-400/60 text-xs uppercase tracking-wider mb-1">Time Left</div>
+          <div id="timer-display" class="font-display text-2xl md:text-3xl text-purple-300 font-bold">30s</div>
+        </div>
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-pink-500/20">
+          <div class="text-pink-400/60 text-xs uppercase tracking-wider mb-1">Accuracy</div>
+          <div id="accuracy-display" class="font-display text-2xl md:text-3xl text-pink-300 font-bold">100%</div>
+        </div>
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-emerald-500/20">
+          <div class="text-emerald-400/60 text-xs uppercase tracking-wider mb-1">Sorts</div>
+          <div id="sorts-display" class="font-display text-2xl md:text-3xl text-emerald-300 font-bold">0</div>
+        </div>
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-amber-500/20">
+          <div class="text-amber-400/60 text-xs uppercase tracking-wider mb-1">Passes</div>
+          <div id="passes-display" class="font-display text-2xl md:text-3xl text-amber-300 font-bold">0</div>
+        </div>
+        <div class="bg-slate-800/50 backdrop-blur rounded-xl p-4 border border-sky-500/20 col-span-2 md:col-span-1">
+          <div class="text-sky-400/60 text-xs uppercase tracking-wider mb-1">Total Time</div>
+          <div id="total-time-display" class="font-display text-2xl md:text-3xl text-sky-300 font-bold">0:00</div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto mb-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="bg-slate-900/70 border border-purple-500/20 rounded-2xl p-4">
+          <div class="text-purple-400/60 text-xs uppercase tracking-wider mb-1">Session Score</div>
+          <div id="session-score-display" class="font-display text-2xl text-purple-300 font-bold">0</div>
+        </div>
+        <div class="bg-slate-900/70 border border-amber-500/20 rounded-2xl p-4">
+          <div class="text-amber-400/60 text-xs uppercase tracking-wider mb-1">Session Passes</div>
+          <div id="session-passes-display" class="font-display text-2xl text-amber-300 font-bold">0</div>
+        </div>
+        <div class="bg-slate-900/70 border border-emerald-500/20 rounded-2xl p-4">
+          <div class="text-emerald-400/60 text-xs uppercase tracking-wider mb-1">Session Sorts</div>
+          <div id="session-sorts-display" class="font-display text-2xl text-emerald-300 font-bold">0</div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto mb-6">
+        <div class="bg-slate-900/80 backdrop-blur rounded-2xl p-6 border border-slate-700/50 shadow-2xl">
+          <div id="game-board" class="flex flex-wrap justify-center gap-3"></div>
+          <div id="sorted-message" class="hidden mt-4 text-center">
+            <span class="sorted-indicator inline-block text-2xl md:text-3xl font-display text-emerald-400">
+              ✨ ARRAY SORTED! PRESS SUBMIT! ✨
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto flex flex-wrap justify-center gap-3 mb-8">
+        <button id="submit-sorted-btn" class="px-6 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-display font-bold rounded-xl transition-all hover:scale-105 hover:shadow-lg hover:shadow-emerald-500/25">
+          ✅ SUBMIT SORTED
+        </button>
+        <button id="new-game-btn" class="px-6 py-3 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-display font-bold rounded-xl transition-all hover:scale-105 hover:shadow-lg hover:shadow-cyan-500/25">
+          🔄 NEW GAME
+        </button>
+        <button id="export-btn" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white font-display font-bold rounded-xl transition-all hover:scale-105 hover:shadow-lg hover:shadow-purple-500/25">
+          📊 EXPORT SCORE
+        </button>
+      </div>
+
+      <div id="export-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 rounded-2xl p-6 max-w-md w-full border border-purple-500/30 shadow-2xl">
+          <h2 class="font-display text-2xl text-purple-300 mb-4">Export Your Score</h2>
+          <input
+            type="text"
+            id="player-name-input"
+            placeholder="Enter your name"
+            class="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:border-purple-500 mb-4 font-body text-lg"
+          >
+          <div class="flex gap-3">
+            <button id="confirm-export-btn" class="flex-1 px-4 py-3 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-display font-bold rounded-xl transition-all">
+              ✓ EXPORT
+            </button>
+            <button id="cancel-export-btn" class="flex-1 px-4 py-3 bg-slate-700 hover:bg-slate-600 text-white font-display font-bold rounded-xl transition-all">
+              ✕ CANCEL
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-5xl mx-auto">
+        <h2 class="font-display text-xl text-slate-300 mb-4 text-center">🏆 LEADERBOARD (Last 24 Hours)</h2>
+        <div id="leaderboard" class="bg-slate-900/80 backdrop-blur rounded-2xl border border-slate-700/50 overflow-hidden">
+          <div class="grid grid-cols-9 gap-2 p-4 bg-slate-800/50 text-xs uppercase tracking-wider text-slate-400 font-display">
+		<div>Rank</div>
+		<div>Player</div>
+		<div>Score</div>
+		<div>Run Passes</div>
+		<div>Run Sorts</div>
+		<div>Total Passes</div>
+		<div>Total Sorts</div>
+		<div>Accuracy</div>
+		<div>Time</div>
+	  </div>
+          <div id="leaderboard-entries" class="divide-y divide-slate-700/50">
+            <div class="p-4 text-center text-slate-500">No scores yet. Be the first!</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PASS_BONUS = 200;
+    const SORT_BONUS = 500;
+    const CORRECT_SWAP_POINTS = 50;
+    const WRONG_SWAP_PENALTY = 20;
+    const START_TIME = 30;
+    const MAX_TRAINING_PASSES = 5;
+
+    let sessionTotals = {
+      score: 0,
+      passes: 0,
+      sorts: 0
+    };
+
+    let gameState = {
+      numbers: [],
+      selectedIndex: null,
+      score: 0,
+      correctSwaps: 0,
+      totalSwaps: 0,
+      completedSorts: 0,
+      completedPasses: 0,
+      timeLeft: START_TIME,
+      totalTime: 0,
+      isPlaying: false,
+      isGameOver: false,
+      timerInterval: null,
+      totalTimeInterval: null,
+      bubblePassEnd: 0,
+      bubbleCompareIndex: 0,
+      currentPassNumber: 1,
+      expectedPair: null,
+      trainingMode: false
+    };
+
+    let leaderboardData = [];
+
+    const defaultConfig = {
+      game_title: 'BUBBLE SORT CHALLENGE',
+      instructions_text: 'Click two adjacent numbers to swap them. Submit when you think the array is sorted.'
+    };
+
+    function loadLeaderboard() {
+      const stored = localStorage.getItem('bubbleSortLeaderboard');
+      if (!stored) return;
+
+      try {
+        const allScores = JSON.parse(stored);
+        const now = new Date();
+        const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+        leaderboardData = allScores
+          .filter(entry => new Date(entry.timestamp) > twentyFourHoursAgo)
+          .sort((a, b) => b.score - a.score);
+
+        renderLeaderboard();
+      } catch (e) {
+        console.error('Failed to load leaderboard:', e);
+      }
+    }
+
+    function saveToLeaderboard(scoreData) {
+      try {
+        const stored = localStorage.getItem('bubbleSortLeaderboard') || '[]';
+        const allScores = JSON.parse(stored);
+        allScores.push(scoreData);
+        localStorage.setItem('bubbleSortLeaderboard', JSON.stringify(allScores));
+        loadLeaderboard();
+      } catch (e) {
+        console.error('Failed to save leaderboard:', e);
+      }
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+          document.getElementById('instructions').textContent = config.instructions_text || defaultConfig.instructions_text;
+        },
+        mapToCapabilities: () => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title],
+          ['instructions_text', config.instructions_text || defaultConfig.instructions_text]
+        ])
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'from-emerald-600 to-emerald-500',
+        error: 'from-red-600 to-red-500',
+        info: 'from-cyan-600 to-cyan-500',
+        bonus: 'from-amber-600 to-amber-500'
+      };
+
+      toast.className = `toast px-4 py-3 rounded-xl bg-gradient-to-r ${colors[type]} text-white font-display text-sm shadow-lg`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100px)';
+        toast.style.transition = 'all 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    function showPassCelebration(passNumber, points) {
+      const overlay = document.getElementById('pass-overlay');
+      const text = document.getElementById('pass-overlay-text');
+      text.textContent = `PASS ${passNumber} COMPLETE • +${points} BONUS`;
+      overlay.classList.remove('hidden');
+
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+      }, 1200);
+    }
+
+    function generateNumbers() {
+      const nums = [];
+      for (let i = 0; i < 8; i++) {
+        nums.push(Math.floor(Math.random() * 99) + 1);
+      }
+      return nums;
+    }
+
+    function isSorted(arr) {
+      for (let i = 0; i < arr.length - 1; i++) {
+        if (arr[i] > arr[i + 1]) return false;
+      }
+      return true;
+    }
+
+    function addPoints(points) {
+      gameState.score += points;
+      sessionTotals.score += points;
+    }
+
+    function subtractPoints(points) {
+      const removed = Math.min(points, gameState.score);
+      gameState.score -= removed;
+      sessionTotals.score = Math.max(0, sessionTotals.score - removed);
+    }
+
+    function canUseTrainingMode() {
+      return gameState.completedPasses < MAX_TRAINING_PASSES && !gameState.isGameOver;
+    }
+
+    function syncTrainingToggleUI() {
+      const btn = document.getElementById('training-toggle-btn');
+      const knob = document.getElementById('training-toggle-knob');
+      const status = document.getElementById('training-mode-status-text');
+      const note = document.getElementById('training-mode-note');
+      const enabled = canUseTrainingMode();
+
+      btn.disabled = !enabled;
+
+      if (gameState.trainingMode && enabled) {
+        btn.className = 'toggle-pill relative w-20 h-10 rounded-full bg-cyan-500 border border-cyan-300/50 flex items-center px-1';
+        knob.style.transform = 'translateX(40px)';
+        knob.className = 'toggle-knob block w-8 h-8 rounded-full bg-white';
+        status.textContent = 'On — highlights and hints are active.';
+        note.textContent = `Training remains available until ${MAX_TRAINING_PASSES} completed passes.`;
+      } else {
+        btn.className = `toggle-pill relative w-20 h-10 rounded-full ${enabled ? 'bg-slate-700 border border-slate-500/50' : 'bg-slate-800 border border-slate-700/60 opacity-60 cursor-not-allowed'} flex items-center px-1`;
+        knob.style.transform = 'translateX(0)';
+        knob.className = 'toggle-knob block w-8 h-8 rounded-full bg-slate-300';
+
+        if (!enabled) {
+          status.textContent = 'Locked — training is unavailable after 5 completed passes.';
+          note.textContent = 'Training cannot be enabled after pass 5.';
+        } else {
+          status.textContent = 'Off — normal play.';
+          note.textContent = 'Training can only be used during the first 5 passes of a run.';
+        }
+      }
+    }
+
+    function updateStepHint() {
+      const hint = document.getElementById('step-hint');
+
+      if (gameState.isGameOver) {
+        hint.textContent = 'Run ended. Start a new game to continue.';
+        return;
+      }
+
+      if (!gameState.trainingMode) {
+        hint.textContent = 'Training mode is off.';
+        return;
+      }
+
+      if (gameState.expectedPair) {
+        hint.textContent = `Pass ${gameState.currentPassNumber}: next required swap is positions ${gameState.expectedPair.left + 1} and ${gameState.expectedPair.right + 1}.`;
+      } else if (isSorted(gameState.numbers)) {
+        hint.textContent = 'The array appears sorted. Press Submit Sorted.';
+      } else {
+        hint.textContent = `Pass ${gameState.currentPassNumber}: no more swaps remain in this pass.`;
+      }
+    }
+
+    function initBubbleProgress() {
+      gameState.bubblePassEnd = gameState.numbers.length - 1;
+      gameState.bubbleCompareIndex = 0;
+      gameState.currentPassNumber = 1;
+      gameState.expectedPair = null;
+      advanceToNextRequiredSwap();
+      updateTrainingAvailability();
+      updateStepHint();
+    }
+
+    function updateTrainingAvailability() {
+      if (!canUseTrainingMode()) {
+        gameState.trainingMode = false;
+      }
+      syncTrainingToggleUI();
+    }
+
+    function completePass() {
+      gameState.completedPasses++;
+      sessionTotals.passes++;
+      addPoints(PASS_BONUS);
+      showToast(`🔥 Pass ${gameState.currentPassNumber} complete! +${PASS_BONUS}`, 'bonus');
+      showPassCelebration(gameState.currentPassNumber, PASS_BONUS);
+      updateTrainingAvailability();
+      updateStats();
+    }
+
+    function advanceToNextRequiredSwap() {
+      gameState.expectedPair = null;
+
+      while (gameState.bubblePassEnd > 0) {
+        while (gameState.bubbleCompareIndex < gameState.bubblePassEnd) {
+          const i = gameState.bubbleCompareIndex;
+
+          if (gameState.numbers[i] > gameState.numbers[i + 1]) {
+            gameState.expectedPair = { left: i, right: i + 1 };
+            return;
+          }
+
+          gameState.bubbleCompareIndex++;
+        }
+
+        completePass();
+        gameState.bubblePassEnd--;
+        gameState.bubbleCompareIndex = 0;
+        gameState.currentPassNumber++;
+      }
+    }
+
+    function isCorrectSwap(i, j) {
+      if (Math.abs(i - j) !== 1) return false;
+      if (!gameState.expectedPair) return false;
+
+      const left = Math.min(i, j);
+      const right = Math.max(i, j);
+
+      return left === gameState.expectedPair.left && right === gameState.expectedPair.right;
+    }
+
+    function advanceAfterCorrectSwap() {
+      gameState.bubbleCompareIndex++;
+      advanceToNextRequiredSwap();
+      updateStepHint();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('game-board');
+      board.innerHTML = '';
+
+      gameState.numbers.forEach((num, index) => {
+        const cell = document.createElement('div');
+        const isExpected =
+          gameState.trainingMode &&
+          gameState.expectedPair &&
+          (index === gameState.expectedPair.left || index === gameState.expectedPair.right);
+
+        const isLocked =
+          gameState.trainingMode &&
+          gameState.expectedPair &&
+          !isExpected;
+
+        const isDisabled = gameState.isGameOver;
+
+        cell.className = 'number-cell w-16 h-16 md:w-20 md:h-20 flex items-center justify-center rounded-xl cursor-pointer font-display text-2xl md:text-3xl font-bold border-2 transition-all';
+
+        if (gameState.selectedIndex === index) {
+          cell.className += ' bg-purple-600 border-purple-400 text-white selected';
+        } else if (isExpected) {
+          cell.className += ' bg-cyan-700/40 border-cyan-300 text-cyan-100 next-step';
+        } else {
+          cell.className += ' bg-slate-800 border-slate-600 text-cyan-300 hover:border-cyan-400 hover:bg-slate-700';
+        }
+
+        if (isLocked) cell.classList.add('locked');
+        if (isDisabled) cell.classList.add('disabled-cell');
+
+        cell.textContent = num;
+        cell.dataset.index = index;
+        cell.addEventListener('click', () => handleCellClick(index));
+        board.appendChild(cell);
+      });
+
+      document.getElementById('sorted-message').classList.toggle('hidden', !isSorted(gameState.numbers));
+    }
+
+    function flashWrongPair(indexA, indexB) {
+      const cells = document.querySelectorAll('.number-cell');
+      if (cells[indexA]) cells[indexA].classList.add('wrong');
+      if (cells[indexB]) cells[indexB].classList.add('wrong');
+
+      setTimeout(() => {
+        if (cells[indexA]) cells[indexA].classList.remove('wrong');
+        if (cells[indexB]) cells[indexB].classList.remove('wrong');
+      }, 350);
+    }
+
+    function flashCorrectPair(indexA, indexB) {
+      const cells = document.querySelectorAll('.number-cell');
+      if (cells[indexA]) cells[indexA].classList.add('correct');
+      if (cells[indexB]) cells[indexB].classList.add('correct');
+
+      setTimeout(() => {
+        if (cells[indexA]) cells[indexA].classList.remove('correct');
+        if (cells[indexB]) cells[indexB].classList.remove('correct');
+      }, 500);
+    }
+
+    function startGame() {
+      if (gameState.isPlaying || gameState.isGameOver) return;
+
+      gameState.isPlaying = true;
+      gameState.timeLeft = START_TIME;
+      updateTimer();
+
+      gameState.timerInterval = setInterval(() => {
+        gameState.timeLeft--;
+        updateTimer();
+
+        if (gameState.timeLeft <= 0) {
+          gameState.timeLeft = 0;
+          updateTimer();
+          endGame();
+        }
+      }, 1000);
+
+      gameState.totalTimeInterval = setInterval(() => {
+        gameState.totalTime++;
+        updateTotalTime();
+      }, 1000);
+    }
+
+    function endGame() {
+      clearInterval(gameState.timerInterval);
+      clearInterval(gameState.totalTimeInterval);
+      gameState.timerInterval = null;
+      gameState.totalTimeInterval = null;
+      gameState.isPlaying = false;
+      gameState.isGameOver = true;
+      gameState.selectedIndex = null;
+      gameState.trainingMode = false;
+      updateTrainingAvailability();
+      updateStepHint();
+      renderBoard();
+
+      document.getElementById('game-over-run-score').textContent = gameState.score.toLocaleString();
+      document.getElementById('game-over-session-score').textContent = sessionTotals.score.toLocaleString();
+      document.getElementById('game-over-overlay').classList.remove('hidden');
+
+      showToast('⏰ Time hit 0. This run is over.', 'error');
+    }
+
+    function hideGameOverOverlay() {
+      document.getElementById('game-over-overlay').classList.add('hidden');
+    }
+
+    function handleCellClick(index) {
+      if (gameState.isGameOver) return;
+
+      if (!gameState.isPlaying) {
+        startGame();
+      }
+
+      if (gameState.selectedIndex === null) {
+        gameState.selectedIndex = index;
+        renderBoard();
+        return;
+      }
+
+      if (gameState.selectedIndex === index) {
+        gameState.selectedIndex = null;
+        renderBoard();
+        return;
+      }
+
+      const firstIndex = gameState.selectedIndex;
+      const secondIndex = index;
+
+      if (Math.abs(firstIndex - secondIndex) !== 1) {
+        gameState.totalSwaps++;
+        subtractPoints(WRONG_SWAP_PENALTY);
+        showToast(`Only adjacent numbers can be swapped! -${WRONG_SWAP_PENALTY}`, 'error');
+        flashWrongPair(firstIndex, secondIndex);
+        gameState.selectedIndex = null;
+        updateStats();
+        renderBoard();
+        return;
+      }
+
+      const correct = isCorrectSwap(firstIndex, secondIndex);
+
+      if (!correct) {
+        gameState.totalSwaps++;
+        subtractPoints(WRONG_SWAP_PENALTY);
+
+        let message = `Wrong move. Follow the exact bubble sort step. -${WRONG_SWAP_PENALTY}`;
+        if (gameState.trainingMode && gameState.expectedPair) {
+          message = `Wrong pair. Next swap is ${gameState.expectedPair.left + 1}↔${gameState.expectedPair.right + 1}. -${WRONG_SWAP_PENALTY}`;
+        }
+
+        showToast(message, 'error');
+        flashWrongPair(firstIndex, secondIndex);
+        gameState.selectedIndex = null;
+        updateStats();
+        renderBoard();
+        return;
+      }
+
+      gameState.totalSwaps++;
+      gameState.correctSwaps++;
+      addPoints(CORRECT_SWAP_POINTS);
+
+      const temp = gameState.numbers[firstIndex];
+      gameState.numbers[firstIndex] = gameState.numbers[secondIndex];
+      gameState.numbers[secondIndex] = temp;
+
+      showToast(`+${CORRECT_SWAP_POINTS} Correct swap!`, 'success');
+      flashCorrectPair(firstIndex, secondIndex);
+
+      gameState.selectedIndex = null;
+      gameState.timeLeft = START_TIME;
+
+      advanceAfterCorrectSwap();
+      renderBoard();
+      updateStats();
+    }
+
+    function handleSubmitSorted() {
+      if (gameState.isGameOver) return;
+
+      if (!gameState.isPlaying) {
+        startGame();
+      }
+
+      if (!isSorted(gameState.numbers)) {
+        showToast('Not sorted yet. Keep going!', 'error');
+        return;
+      }
+
+      gameState.completedSorts++;
+      sessionTotals.sorts++;
+      addPoints(SORT_BONUS);
+      gameState.timeLeft = START_TIME;
+
+      showToast(`🎉 ARRAY SORTED! +${SORT_BONUS}`, 'bonus');
+      document.getElementById('sorted-message').classList.remove('hidden');
+
+      updateStats();
+
+      setTimeout(() => {
+        gameState.numbers = generateNumbers();
+        gameState.selectedIndex = null;
+        initBubbleProgress();
+        renderBoard();
+        updateStats();
+      }, 1700);
+    }
+
+    function updateStats() {
+      document.getElementById('score-display').textContent = gameState.score.toLocaleString();
+      document.getElementById('sorts-display').textContent = gameState.completedSorts;
+      document.getElementById('passes-display').textContent = gameState.completedPasses;
+      document.getElementById('session-score-display').textContent = sessionTotals.score.toLocaleString();
+      document.getElementById('session-passes-display').textContent = sessionTotals.passes.toLocaleString();
+      document.getElementById('session-sorts-display').textContent = sessionTotals.sorts.toLocaleString();
+
+      const accuracy = gameState.totalSwaps > 0
+        ? Math.round((gameState.correctSwaps / gameState.totalSwaps) * 100)
+        : 100;
+
+      document.getElementById('accuracy-display').textContent = accuracy + '%';
+    }
+
+    function updateTimer() {
+      const timerDisplay = document.getElementById('timer-display');
+      timerDisplay.textContent = gameState.timeLeft + 's';
+
+      if (gameState.timeLeft <= 5) {
+        timerDisplay.classList.add('timer-critical');
+      } else {
+        timerDisplay.classList.remove('timer-critical');
+      }
+    }
+
+    function updateTotalTime() {
+      const minutes = Math.floor(gameState.totalTime / 60);
+      const seconds = gameState.totalTime % 60;
+      document.getElementById('total-time-display').textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+    }
+
+    function newGame() {
+      clearInterval(gameState.timerInterval);
+      clearInterval(gameState.totalTimeInterval);
+
+      gameState = {
+        numbers: generateNumbers(),
+        selectedIndex: null,
+        score: 0,
+        correctSwaps: 0,
+        totalSwaps: 0,
+        completedSorts: 0,
+        completedPasses: 0,
+        timeLeft: START_TIME,
+        totalTime: 0,
+        isPlaying: false,
+        isGameOver: false,
+        timerInterval: null,
+        totalTimeInterval: null,
+        bubblePassEnd: 0,
+        bubbleCompareIndex: 0,
+        currentPassNumber: 1,
+        expectedPair: null,
+        trainingMode: false
+      };
+
+      hideGameOverOverlay();
+      initBubbleProgress();
+      renderBoard();
+      updateStats();
+      updateTimer();
+      updateTotalTime();
+      syncTrainingToggleUI();
+      updateStepHint();
+
+      document.getElementById('timer-display').classList.remove('timer-critical');
+      showToast('New game started. Submit when you think the array is sorted.', 'info');
+    }
+
+    function renderLeaderboard() {
+  	const container = document.getElementById('leaderboard-entries');
+
+  	if (leaderboardData.length === 0) {
+    	container.innerHTML = '<div class="p-4 text-center text-slate-500">No scores yet. Be the first!</div>';
+    return;
+  	}
+
+	  container.innerHTML = leaderboardData.slice(0, 10).map((entry, index) => {
+	    const timeStr = entry.total_time || '0:00';
+	    const rankColors = ['text-amber-400', 'text-slate-300', 'text-amber-600'];
+	    const rankColor = rankColors[index] || 'text-slate-400';
+	
+	    return `
+	      <div class="grid grid-cols-9 gap-2 p-4 items-center hover:bg-slate-800/50 transition-colors">
+	        <div class="font-display ${rankColor} font-bold">#${index + 1}</div>
+	        <div class="text-cyan-300 font-semibold truncate">${entry.player_name || 'Anonymous'}</div>
+	        <div class="font-display text-purple-300">${entry.score.toLocaleString()}</div>
+	        <div class="font-display text-amber-300">${entry.current_game_passes ?? 0}</div>
+	        <div class="font-display text-emerald-300">${entry.current_game_sorts ?? 0}</div>
+	        <div class="font-display text-orange-300">${entry.total_game_passes ?? 0}</div>
+	        <div class="font-display text-lime-300">${entry.total_game_sorts ?? 0}</div>
+	        <div class="font-display text-pink-300">${entry.accuracy}%</div>
+	       	<div class="font-display text-sky-300">${timeStr}</div>
+	      </div>
+	    `;
+	  }).join('');
+	}
+
+    function showExportModal() {
+      document.getElementById('export-modal').classList.remove('hidden');
+      document.getElementById('player-name-input').focus();
+    }
+
+    function hideExportModal() {
+      document.getElementById('export-modal').classList.add('hidden');
+      document.getElementById('player-name-input').value = '';
+      const confirmBtn = document.getElementById('confirm-export-btn');
+      confirmBtn.textContent = '✓ EXPORT';
+      confirmBtn.disabled = false;
+    }
+
+    async function exportScore() {
+      const nameInput = document.getElementById('player-name-input');
+      const playerName = nameInput.value.trim() || 'Anonymous';
+
+      if (leaderboardData.length >= 999) {
+        showToast('Leaderboard is full! Please try again later.', 'error');
+        hideExportModal();
+        return;
+      }
+
+      const accuracy = gameState.totalSwaps > 0
+        ? Math.round((gameState.correctSwaps / gameState.totalSwaps) * 100)
+        : 100;
+
+      const minutes = Math.floor(gameState.totalTime / 60);
+      const seconds = gameState.totalTime % 60;
+      const totalTimeStr = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+      const scoreData = {
+        player_name: playerName,
+  	score: sessionTotals.score,
+  	current_run_score: gameState.score,
+  	correct_swaps: gameState.correctSwaps,
+  	total_swaps: gameState.totalSwaps,
+  	accuracy: accuracy,
+  	total_time: totalTimeStr,
+  	current_game_passes: gameState.completedPasses,
+  	current_game_sorts: gameState.completedSorts,
+  	total_game_passes: sessionTotals.passes,
+  	total_game_sorts: sessionTotals.sorts,
+  	timestamp: new Date().toISOString()
+      };
+
+      const confirmBtn = document.getElementById('confirm-export-btn');
+      const originalText = confirmBtn.textContent;
+      confirmBtn.textContent = 'SAVING...';
+      confirmBtn.disabled = true;
+
+      try {
+        saveToLeaderboard(scoreData);
+        showToast(`✓ Session score saved for ${playerName}!`, 'success');
+        hideExportModal();
+      } catch (error) {
+        console.error('Error saving score:', error);
+        showToast('Error saving score. Please try again.', 'error');
+        confirmBtn.textContent = originalText;
+        confirmBtn.disabled = false;
+      }
+    }
+
+    function toggleTrainingMode() {
+      if (!canUseTrainingMode()) {
+        gameState.trainingMode = false;
+        syncTrainingToggleUI();
+        updateStepHint();
+        showToast('Training mode is unavailable after 5 completed passes.', 'error');
+        return;
+      }
+
+      gameState.trainingMode = !gameState.trainingMode;
+      syncTrainingToggleUI();
+      updateStepHint();
+      renderBoard();
+
+      showToast(gameState.trainingMode ? 'Training mode enabled.' : 'Training mode disabled.', 'info');
+    }
+
+    document.getElementById('submit-sorted-btn').addEventListener('click', handleSubmitSorted);
+    document.getElementById('new-game-btn').addEventListener('click', newGame);
+    document.getElementById('game-over-new-game-btn').addEventListener('click', newGame);
+    document.getElementById('export-btn').addEventListener('click', showExportModal);
+    document.getElementById('confirm-export-btn').addEventListener('click', exportScore);
+    document.getElementById('cancel-export-btn').addEventListener('click', hideExportModal);
+    document.getElementById('training-toggle-btn').addEventListener('click', toggleTrainingMode);
+
+    document.getElementById('player-name-input').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') exportScore();
+    });
+
+    document.getElementById('export-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'export-modal') hideExportModal();
+    });
+
+    loadLeaderboard();
+    newGame();
+  </script>
+</body>
+</html>
